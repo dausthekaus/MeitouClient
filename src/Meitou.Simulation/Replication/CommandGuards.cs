@@ -85,6 +85,8 @@ internal static class CommandGuards
         CancelSite c => OwnSite(world, seat, c.Site) ? c : null,
         PauseSite c => OwnSite(world, seat, c.Site) ? c : null,
         QueueCraft c => OwnSite(world, seat, c.Site) ? c : null,
+        EditCraftBill c => OwnSite(world, seat, c.Site) ? c : null,
+        AdjustCraftBill c => OwnSite(world, seat, c.Site) ? c : null,
         CancelCraft c => OwnSite(world, seat, c.Site) ? c : null,
         MoveCraft c => OwnSite(world, seat, c.Site) && c.Expected is not null ? c : null,
         RepeatCrafts c => OwnSite(world, seat, c.Site) ? c : null,

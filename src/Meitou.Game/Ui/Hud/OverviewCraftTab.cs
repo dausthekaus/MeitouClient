@@ -8,8 +8,7 @@ using Meitou.Simulation.Production;
 namespace Meitou.Game.Ui.Hud;
 
 /// <summary>
-/// Overview Tab 3 (CRAFTING): wider 3-column top (Stations, searchable Items, grouped Queue with Repeat toggle) and a 2-pane worn-parchment
-/// Description card below.
+/// Crafting overview with station and recipe lists, the bill queue, and item descriptions.
 /// </summary>
 internal sealed class OverviewCraftTab
 {
@@ -19,6 +18,9 @@ internal sealed class OverviewCraftTab
     /// The grouped queue renderer owns its drag gesture and per-frame hover state.
     /// </summary>
     readonly OverviewCraftQueue _queue = new();
+
+    readonly CraftBillDetails _details = new();
+    (string Recipe, CraftBillSettings Settings)? _clipboard;
 
     /// <summary>
     /// The live recipe search text.
@@ -43,10 +45,12 @@ internal sealed class OverviewCraftTab
     /// <summary>
     /// Releases keyboard focus and queue gestures when the crafting tab closes or loses visibility.
     /// </summary>
-    internal void Deactivate(KitCanvas canvas)
+    internal void Deactivate(KitCanvas canvas, PlayerInterface player)
     {
         if (canvas.Input.EditingId == SearchId) canvas.Input.CancelEdit();
         _queue.CancelDrag();
+        _details.Close(canvas);
+        player.ItemCells.CraftPreview?.Invoke(null);
     }
 
     #endregion
@@ -63,6 +67,9 @@ internal sealed class OverviewCraftTab
         if (prod.CraftStation is null || stations.All(st => st.Site != prod.CraftStation))
             prod.CraftStation = stations.FirstOrDefault()?.Site;
 
+        var full = r;
+        float toolbarHeight = 30f * s;
+        r = new UiRect(r.X, r.Y + toolbarHeight, r.Width, r.Height - toolbarHeight);
         float topH = MathF.Round(r.Height * 0.62f);
         float gap = 10f * s;
         var topR = new UiRect(r.X, r.Y, r.Width, topH);
@@ -79,6 +86,8 @@ internal sealed class OverviewCraftTab
 
         _hoveredItemKey = null;
 
+        bool blocked = canvas.Input.BlockedByWindow;
+        canvas.Input.BlockedByWindow |= _details.BillId.HasValue;
         DrawStationsColumn(canvas, prod, stations, col1R, s);
 
         var activeSite = prod.CraftStation;
@@ -92,12 +101,51 @@ internal sealed class OverviewCraftTab
             canvas.Input.SetScroll(KitMotion.Id(0x7420u), 0);
             canvas.Input.SetScroll(KitMotion.Id(0x7450u), 0);
             _queue.CancelDrag();
+            _queue.SelectedBill = null;
             _shownStation = activeSite;
         }
 
         DrawItemsColumn(canvas, player, activeSite, options, col2R, s);
         _queue.Draw(canvas, player, activeSite, activeMachine?.Craft, col3R, s);
         DrawDescriptionCard(canvas, player, activeSite, activeMachine?.Craft, options, descR, s);
+        DrawClipboard(canvas, player, activeSite, activeMachine?.Craft, options, full, s);
+        canvas.Input.BlockedByWindow = blocked;
+
+        if (_queue.DetailsRequested is { } requested && activeMachine?.Craft?.Bills.FirstOrDefault(b => b?.Id == requested) is { } bill)
+        {
+            if (canvas.Input.EditingId == SearchId) canvas.Input.CancelEdit();
+            _details.Open(canvas, bill);
+        }
+
+        _details.Draw(canvas, player, activeSite, activeMachine?.Craft, options, full, s);
+        if (!_details.BillId.HasValue) player.ItemCells.CraftPreview?.Invoke(null);
+    }
+
+    /// <summary>
+    /// Copies the selected bill and pastes a new bill at a bench that can craft its recipe.
+    /// </summary>
+    void DrawClipboard(KitCanvas canvas, PlayerInterface player, string? site, CraftView? craft, IReadOnlyList<CraftOptionView> options,
+        UiRect area, float s)
+    {
+        float width = 76f * s;
+        var copy = new UiRect(area.X + area.Width - 2 * width - 5f * s, area.Y, width, 25f * s);
+        var paste = copy with { X = copy.X + width + 5f * s };
+        int index = craft is null || _queue.SelectedBill is not Guid selected
+            ? -1 : Enumerable.Range(0, craft.Bills.Count).FirstOrDefault(i => craft.BillAt(i)?.Id == selected, -1);
+        var bill = craft?.BillAt(index);
+        if (canvas.ForgedButton(KitMotion.Id(0x74D0u), copy, Loc.Tr("Copy"), disabled: bill is null, uppercase: false)
+            && craft is not null && bill is not null)
+            _clipboard = (craft.Queue[index].Key, bill.Settings);
+
+        bool canPaste = site is not null && craft is not null && craft.Queue.Count < ProductionSystem.MaxCraftQueue
+            && _clipboard is { } copied && options.Any(option => option.Key == copied.Recipe && option.Unlocked);
+        if (canvas.ForgedButton(KitMotion.Id(0x74D1u), paste, Loc.Tr("Paste"), disabled: !canPaste, uppercase: false)
+            && site is not null && _clipboard is { } entry)
+        {
+            var id = Guid.NewGuid();
+            _queue.SelectedBill = id;
+            player.Say(new QueueCraft(site, entry.Recipe) { BillId = id, BillSettings = entry.Settings, Tick = player.Session.CommandTick });
+        }
     }
 
     /// <summary>
@@ -218,7 +266,11 @@ internal sealed class OverviewCraftTab
         {
             player.Production.CraftFocus = opt.Key;
             if (opt.Unlocked)
-                player.Say(new QueueCraft(site, opt.Key) { Tick = player.Session.CommandTick });
+            {
+                var id = Guid.NewGuid();
+                _queue.SelectedBill = id;
+                player.Say(new QueueCraft(site, opt.Key) { BillId = id, Tick = player.Session.CommandTick });
+            }
         }
 
         var col = !opt.Unlocked ? canvas.Tokens.BadBright : hovered ? canvas.Tokens.PaperLight : canvas.Tokens.Main;

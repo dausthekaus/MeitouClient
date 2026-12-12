@@ -460,6 +460,7 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
     /// </summary>
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
+        bool inventoryChanged = false;
         foreach (var command in commands)
         {
             switch (command)
@@ -504,8 +505,14 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                 case DisposeCorpseOrder dispose: GiveDisposal(world, dispose); break;
                 case RemoveJob remove: RemoveJobAt(world, remove); break;
                 case MoveJob move: MoveJobTo(world, move); break;
-                case PutInMachine put: Put(world, put); break;
-                case TakeFromMachine take: Take(world, take); break;
+                case PutInMachine put:
+                    Put(world, put);
+                    inventoryChanged = true;
+                    break;
+                case TakeFromMachine take:
+                    Take(world, take);
+                    inventoryChanged = true;
+                    break;
                 case ArrangeMachine arrange when world.Machines.Find(arrange.Site) is { Storage: { } grid, Closed: false }:
                     if (InventoryCommands.Arrange(world, grid, ItemOwner.AtSite(arrange.Site), InventoryArrangeReason.Button)) world.Machines.Touch();
                     break;
@@ -528,6 +535,8 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                     break;
                 case MoveResearch move when world.Players.SeatOf(move)?.Faction is { } faction: MoveResearchTo(world, faction, move); break;
                 case QueueCraft craft: QueueCraft(world, craft); break;
+                case EditCraftBill editBill: EditBill(world, editBill); break;
+                case AdjustCraftBill adjust: AdjustBill(world, adjust); break;
                 case CancelCraft cancel: CancelCraft(world, cancel); break;
                 case MoveCraft moveCraft: MoveCraft(world, moveCraft); break;
                 case RepeatCrafts repeat:
@@ -550,9 +559,12 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
                     && Site(world, burn.Site) is { Complete: true } lit && lit.Owner == world.Players.FactionIndexOf(burn):
                     Incinerate(furnace);
                     world.Machines.Touch();
+                    inventoryChanged = true;
                     break;
             }
         }
+
+        if (inventoryChanged) RefreshCraftBills(world);
     }
 
     /// <summary>
@@ -1325,11 +1337,13 @@ public sealed partial class ProductionSystem : ITickSystem, ITaskOwner, ITaskHan
         if (world.Machines.Count == 0) return;
 
         float dt = world.TickSeconds;
+        RefreshCraftBills(world);
         FrontUnheld(world);
         FarmsStep(world, dt);
         ClearBlocked(world);
         UnattendedStep(world, dt);
         OperatorsStep(world, dt);
+        RefreshCraftBills(world);
         PowerTick(world, dt);
         TouchWorkedResearch(world);
         world.Machines.Work();

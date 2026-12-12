@@ -8457,3 +8457,39 @@ msgstr "O multijogador é experimental"
 
 msgid "Multiplayer is currently in development and will contain many issues.\n\nExpect desyncs, crashes, missing features and lost progress. Back up every save before you host it."
 msgstr "O multijogador está em desenvolvimento e terá muitos problemas.\n\nEspere dessincronizações, travamentos, recursos faltando e progresso perdido. Faça backup de cada jogo salvo antes de hospedá-lo."
+
+msgid "Target {1,num}"
+msgstr "Meta: {1,num}"
+
+msgid "Bill name"
+msgstr "Nome da ordem"
+
+msgid "Added by"
+msgstr "Adicionado por"
+
+msgid "Base game"
+msgstr "Jogo base"
+
+msgid "In stock: {1,num}"
+msgstr "Em estoque: {1,num}"
+
+msgid "Required tech level"
+msgstr "Nível tecnológico necessário"
+
+msgid "Item research"
+msgstr "Pesquisa do item"
+
+msgid "Model research"
+msgstr "Pesquisa do modelo"
+
+msgid "Craft a fixed amount"
+msgstr "Fabricar uma quantidade fixa"
+
+msgid "Craft until in stock"
+msgstr "Fabricar até atingir o estoque desejado"
+
+msgid "Unpause at"
+msgstr "Retomar com"
+
+msgid "Bill total ({1,num})"
+msgstr "Total da ordem ({1,num})"

@@ -287,6 +287,8 @@ public static class CommandTable
         new(199, typeof(DebugTeleport), CommandAccess.Debug),
         new(200, typeof(DebugUnlockResearch), CommandAccess.Debug),
         new(201, typeof(DebugWake), CommandAccess.Debug),
+        new(202, typeof(Production.AdjustCraftBill), CommandAccess.Seat),
+        new(203, typeof(Production.EditCraftBill), CommandAccess.Seat),
     ];
 
     /// <summary>

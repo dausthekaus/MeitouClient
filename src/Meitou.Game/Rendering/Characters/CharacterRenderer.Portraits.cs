@@ -15,6 +15,11 @@ public readonly record struct PortraitRequest(long Key, int Cell, uint Serial)
     /// Optional vertical camera target offset in model units (negative lowers the camera, e.g. for beard previews).
     /// </summary>
     public float VerticalOffset { get; init; }
+
+    /// <summary>
+    /// A front-facing crop centred and sized in fractions of the body's height.
+    /// </summary>
+    public (float Centre, float Height)? BodyFraming { get; init; }
 }
 
 /// <summary>
@@ -33,12 +38,22 @@ internal sealed unsafe partial class CharacterRenderer
     /// the original's 128 px faithfully, the whole 256 px enhanced (the squad bar shows them 120 to 230 px wide from 1080 to 4K lines, so a 128 px
     /// one is stretched and soft). The pitch stays when the look changes, so the interface keeps the same atlas.
     /// </summary>
-    public const int PortraitCell = 256, FaithfulPortraitSize = 128, PortraitColumns = 16, PortraitRows = 6;
+    public const int PortraitCell = 256, FaithfulPortraitSize = 128, PortraitColumns = 16, PortraitRows = 7;
     /// <summary>
     /// The cells of the world's characters (the squads', the trade rows' and the conversation's): the first four rows. The cells after them show
     /// CHARACTER records for code mods (docs/character-renderer.md "Portraits"), from hidden instances the host lists.
     /// </summary>
     public const int LivePortraitCells = PortraitColumns * 4;
+
+    /// <summary>
+    /// Reserved atlas cell for the crafting Details mannequin.
+    /// </summary>
+    public const int CraftPreviewCell = PortraitColumns * (PortraitRows - 1);
+
+    /// <summary>
+    /// Whether the crafting cell contains the currently requested outfit.
+    /// </summary>
+    public bool HasCraftPreview(long key) => _portraitShown.TryGetValue(CraftPreviewCell, out var shown) && shown.Key == key;
     /// <summary>
     /// How much of its cell a portrait fills under <paramref name="look"/> (<see cref="PortraitCell"/>).
     /// </summary>
@@ -318,7 +333,7 @@ internal sealed unsafe partial class CharacterRenderer
         foreach (var request in PortraitRequests)
         {
             if (!DueNow(request, out int index)) continue;
-            bool studio = StudioOn && StudioMapsReady();
+            bool studio = request.BodyFraming is null && StudioOn && StudioMapsReady();
             var pose = BeginPortraitPose(request, index, studio);
             try
             {
@@ -436,9 +451,11 @@ internal sealed unsafe partial class CharacterRenderer
             l.Asset.Parts.SelectMany(p => p.Material.Tex).Select(t => (t?.Native, t?.Swizzled ?? false)).ToArray());
 
         // Kenshi draws the character unrotated at the origin. Its key and environment maps stay fixed as the portrait camera turns.
-        var portraitWorld = studio ? l.World : Matrix4x4.CreateScale(l.World.ScaleLength());
+        var portraitWorld = studio && request.BodyFraming is null ? l.World : Matrix4x4.CreateScale(l.World.ScaleLength());
         float distScale = request.Cell < LivePortraitCells - 2 ? _squadPortraitDistanceScale : 1f;
-        var (eye, target) = PortraitCamera(in l, portraitWorld, head, request.Serial, distScale, request.VerticalOffset);
+        var (eye, target) = request.BodyFraming is { } framing
+            ? BodyPreviewCamera(l.Asset.Height * l.World.ScaleLength(), framing)
+            : PortraitCamera(in l, portraitWorld, head, request.Serial, distScale, request.VerticalOffset);
         var view = Matrix4x4.CreateLookAt(eye, target, Vector3.UnitY);
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(PortraitFieldOfView, 1, 0.5f, 400);
 
@@ -646,6 +663,17 @@ internal sealed unsafe partial class CharacterRenderer
             yaw) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
         var direction = Vector3.TransformNormal(local, world) / Math.Max(scale, 1e-3f);
         return (target + direction, target);
+    }
+
+    /// <summary>
+    /// Uses a fixed front view of the armour-wearing body.
+    /// </summary>
+    static (Vector3 Eye, Vector3 Target) BodyPreviewCamera(float bodyHeight, (float Centre, float Height) framing)
+    {
+        float height = MathF.Max(bodyHeight, 1f);
+        var target = new Vector3(0, height * framing.Centre, 0);
+        float distance = height * framing.Height / (2 * MathF.Tan(PortraitFieldOfView * 0.5f));
+        return (target + new Vector3(0, 0, distance), target);
     }
 
     /// <summary>

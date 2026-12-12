@@ -8851,3 +8851,39 @@ msgstr "多人游戏为实验性功能"
 
 msgid "Multiplayer is currently in development and will contain many issues.\n\nExpect desyncs, crashes, missing features and lost progress. Back up every save before you host it."
 msgstr "多人游戏目前仍在开发中，会存在许多问题。\n\n可能出现不同步、崩溃、功能缺失和进度丢失。主持存档前请务必先备份。"
+
+msgid "Target {1,num}"
+msgstr "目标 {1,num}"
+
+msgid "Bill name"
+msgstr "制作指令名称"
+
+msgid "Added by"
+msgstr "添加来源"
+
+msgid "Base game"
+msgstr "基础游戏"
+
+msgid "In stock: {1,num}"
+msgstr "库存：{1,num}"
+
+msgid "Required tech level"
+msgstr "所需科技等级"
+
+msgid "Item research"
+msgstr "物品研究"
+
+msgid "Model research"
+msgstr "型号研究"
+
+msgid "Craft a fixed amount"
+msgstr "制作固定数量"
+
+msgid "Craft until in stock"
+msgstr "制作至目标库存"
+
+msgid "Unpause at"
+msgstr "恢复时的库存量"
+
+msgid "Bill total ({1,num})"
+msgstr "制作指令合计（{1,num}）"

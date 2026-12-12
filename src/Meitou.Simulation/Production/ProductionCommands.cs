@@ -95,7 +95,34 @@ public sealed record MoveResearch(string Research, string Target) : SimCommand;
 /// Queues a craft at a crafting bench: an option's key (<see cref="Meitou.Data.Gameplay.Construction.CraftOption.Key"/>), <paramref name="Count"/>
 /// times.
 /// </summary>
-public sealed record QueueCraft(string Site, string Option, int Count = 1) : SimCommand;
+public sealed record QueueCraft(string Site, string Option, int Count = 1) : SimCommand
+{
+    /// <summary>
+    /// Queues one persistent bill for Count units.
+    /// </summary>
+    public Guid BillId { get; init; }
+
+    /// <summary>
+    /// Optional settings when pasting a bill. New bills start with the order's count.
+    /// </summary>
+    public CraftBillSettings? BillSettings { get; init; }
+}
+
+/// <summary>
+/// Adjusts the remaining count of the bill at Index if the displayed queue still matches.
+/// </summary>
+public sealed record AdjustCraftBill(string Site, Guid BillId, int Delta) : SimCommand;
+
+/// <summary>
+/// Updates one saved bill's settings by identity.
+/// </summary>
+public sealed record EditCraftBill(string Site, Guid BillId, CraftBillSettings Settings) : SimCommand
+{
+    /// <summary>
+    /// Keeps any production that completed after the editor's snapshot if the fixed quantity was untouched.
+    /// </summary>
+    public bool PreserveRemaining { get; init; }
+}
 
 /// <summary>
 /// Takes the craft at <paramref name="Index"/> off a bench's queue (its progress is lost, as the original).
@@ -106,6 +133,11 @@ public sealed record CancelCraft(string Site, int Index) : SimCommand
     /// The queue revision shown by a grouped row; null retains the original index-only cancellation contract.
     /// </summary>
     public long? ExpectedRevision { get; init; }
+
+    /// <summary>
+    /// The identity to remove for a bill, independent of its current row.
+    /// </summary>
+    public Guid BillId { get; init; }
 }
 
 /// <summary>

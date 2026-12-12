@@ -29,6 +29,27 @@ public sealed class CraftingCommandTests
     }
 
     /// <summary>
+    /// Queue, paste, and edit commands retain the GUID and all settings on the replica wire.
+    /// </summary>
+    [Fact]
+    public void Craft_bill_commands_preserve_identity_and_settings_on_the_wire()
+    {
+        var id = Guid.Parse("12ba4d5e-89a0-42b2-9733-63f64d33ae18");
+        var settings = new CraftBillSettings("Restock bandages", 3, 80, 20);
+        var queue = new QueueCraft("bench", "bandages") { BillId = id, BillSettings = settings, Tick = 42 };
+        var queued = Assert.IsType<QueueCraft>(RoundTrip(queue));
+        Assert.Equal((id, settings), (queued.BillId, queued.BillSettings));
+
+        var edit = new EditCraftBill("bench", id, settings) { PreserveRemaining = true, Tick = 43 };
+        var edited = Assert.IsType<EditCraftBill>(RoundTrip(edit));
+        Assert.Equal((id, settings, true), (edited.BillId, edited.Settings, edited.PreserveRemaining));
+
+        var adjust = new AdjustCraftBill("bench", id, -1) { Tick = 44 };
+        var adjusted = Assert.IsType<AdjustCraftBill>(RoundTrip(adjust));
+        Assert.Equal((id, -1), (adjusted.BillId, adjusted.Delta));
+    }
+
+    /// <summary>
     /// Sends a command through the same codec that the network's admission gate reads.
     /// </summary>
     static SimCommand RoundTrip(SimCommand command)
