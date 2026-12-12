@@ -376,13 +376,7 @@ internal sealed class CraftBillDetails
         float size = 14f * s;
         var circle = new UiRect(r.X + r.Width - size - 4f * s, r.Y + (r.Height - size) * 0.5f, size, size);
         bool clicked = canvas.Input.Interact(id + 1, circle, label, focusable: false).Clicked;
-        canvas.Renderer.Rect(circle, Vector4.Zero, size * 0.5f, canvas.Tokens.BrassLight, 1f);
-        if (selected)
-        {
-            float inset = 3f * s;
-            canvas.Renderer.Rect(new(circle.X + inset, circle.Y + inset, size - 2 * inset, size - 2 * inset),
-                canvas.Tokens.BrassLight, size * 0.5f);
-        }
+        canvas.Renderer.RadioIndicator(circle, canvas.Tokens.BrassLight, selected);
 
         return clicked || labelClicked;
     }
